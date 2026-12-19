@@ -84,7 +84,7 @@ input[type=text],textarea{width:100%;background:rgba(0,0,0,.35);border:1px solid
   border-radius:12px;padding:12px 14px;font:inherit;font-size:16px;outline:none}
 input[type=text]:focus,textarea:focus{border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,43,214,.2)}
 textarea{min-height:70px;resize:vertical}
-.status{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.status{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
 .status button{padding:14px 6px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.3);
   color:var(--text);font:inherit;font-weight:700;cursor:pointer;transition:.15s}
 .status button .e{display:block;font-size:1.5rem;margin-bottom:4px}
@@ -185,7 +185,6 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
       <div class="status" id="status">
         <button type="button" data-v="yes" aria-pressed="false"><span class="e">🥳</span>I'm in!</button>
         <button type="button" data-v="maybe" aria-pressed="false"><span class="e">🤔</span>Maybe</button>
-        <button type="button" data-v="no" aria-pressed="false"><span class="e">🥲</span>Can't make it</button>
       </div>
 
       <label class="f">📨 Invite your friends <small>share this link with as many people as you like</small></label>
