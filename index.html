@@ -89,6 +89,8 @@ textarea{min-height:70px;resize:vertical}
   color:var(--text);font:inherit;font-weight:700;cursor:pointer;transition:.15s}
 .status button .e{display:block;font-size:1.5rem;margin-bottom:4px}
 .status button[aria-pressed=true]{border-color:var(--lime);box-shadow:0 0 16px rgba(182,255,59,.45);background:rgba(182,255,59,.1)}
+.share{display:flex;flex-wrap:wrap;gap:8px}
+.share .btn{padding:9px 14px;font-size:.92rem}
 .stepper{display:flex;align-items:center;gap:14px}
 .stepper button{width:42px;height:42px;border-radius:50%;font-size:1.3rem}
 .stepper output{font-size:1.4rem;font-weight:800;min-width:1.5em;text-align:center}
@@ -183,14 +185,16 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
         <button type="button" data-v="no" aria-pressed="false"><span class="e">🥲</span>Can't make it</button>
       </div>
 
+      <label class="f">📨 Invite your friends <small>share this link with as many people as you like</small></label>
+      <div class="share">
+        <button class="btn" type="button" id="share-native">📤 Share invite</button>
+        <button class="btn" type="button" id="share-copy">🔗 Copy link</button>
+        <a class="btn" id="share-wa" target="_blank" rel="noopener">💬 WhatsApp</a>
+        <a class="btn" id="share-sms">📱 Text</a>
+        <a class="btn" id="share-mail">✉️ Email</a>
+      </div>
+
       <div id="coming-fields">
-        <label class="f">Bringing anyone? <small>(+1s)</small></label>
-        <div class="stepper">
-          <button class="btn" type="button" id="po-minus" aria-label="Fewer guests">−</button>
-          <output id="po">0</output>
-          <button class="btn" type="button" id="po-plus" aria-label="More guests">+</button>
-        </div>
-        <input type="text" id="po-names" class="hidden" maxlength="120" placeholder="Their name(s), optional" style="margin-top:10px">
 
         <label class="f">🍕 Food: suggest &amp; vote <small>tap a suggestion to vote, or add your own</small></label>
         <div class="chips" id="food" style="--cc:var(--amber)"></div>
@@ -363,9 +367,21 @@ function setStatus(v){
 }
 document.querySelectorAll("#status button").forEach(b=>b.onclick=()=>{ setStatus(b.dataset.v); if(b.dataset.v==="yes"){ const r=b.getBoundingClientRect(); burst(r.left+r.width/2, r.top); } });
 
-function setPlus(n){ state.plus=Math.max(0,Math.min(PARTY.maxPlusOnes,n)); $("#po").textContent=state.plus; $("#po-names").classList.toggle("hidden",!state.plus); }
-$("#po-minus").onclick=()=>setPlus(state.plus-1);
-$("#po-plus").onclick=()=>setPlus(state.plus+1);
+/* ---------- share ---------- */
+const SHARE_URL = location.origin + location.pathname;
+const SHARE_TEXT = "🎆 You're invited to " + (PARTY.host && PARTY.host!=="Your Name" ? PARTY.host+"'s" : "a") + " New Year's Eve party! RSVP here:";
+$("#share-wa").href = "https://wa.me/?text=" + encodeURIComponent(SHARE_TEXT+" "+SHARE_URL);
+$("#share-sms").href = "sms:?&body=" + encodeURIComponent(SHARE_TEXT+" "+SHARE_URL);
+$("#share-mail").href = "mailto:?subject=" + encodeURIComponent("You're invited: New Year's Eve 🎆") + "&body=" + encodeURIComponent(SHARE_TEXT+"\n"+SHARE_URL);
+async function copyLink(){
+  try{ await navigator.clipboard.writeText(SHARE_URL); toast("Link copied! Paste it anywhere 🔗"); }
+  catch{ prompt("Copy this link:", SHARE_URL); }
+}
+$("#share-copy").onclick = copyLink;
+$("#share-native").onclick = async ()=>{
+  if (navigator.share) { try{ await navigator.share({title:"NYE Party 🎆", text:SHARE_TEXT, url:SHARE_URL}); }catch{} }
+  else copyLink();
+};
 const fmtBags = t => (t/10).toFixed(1);                  // tenths -> "1.5"
 function setBags(t){ state.bags=Math.max(0,Math.min(PARTY.maxPartyBags*10,Math.round(t))); $("#bags").textContent=fmtBags(state.bags); }
 $("#bags-minus").onclick=()=>setBags(state.bags-1);
@@ -428,8 +444,8 @@ async function loadMine(){
   try{
     const [r] = await api("rpc/get_my_rsvp",{p_id:m.id,p_token:m.token});
     if(!r){ localStorage.removeItem(STORE); return; }
-    $("#name").value=r.name; setStatus(r.status); setPlus(r.plus_ones); setBags(Math.round(Number(r.party_bags||0)*10));
-    $("#po-names").value=r.plus_one_names||""; $("#message").value=r.message||"";
+    $("#name").value=r.name; setStatus(r.status); setBags(Math.round(Number(r.party_bags||0)*10));
+    $("#message").value=r.message||"";
     state.food=new Set(r.food||[]); state.drinks=new Set(r.drinks||[]);
     renderChips("food"); renderChips("drinks"); editingUI(r.name);
   }catch(e){ console.warn(e); }
@@ -447,7 +463,7 @@ $("#form").addEventListener("submit", async e=>{
   if(!name){ err.textContent="Please add your name 🙂"; err.classList.remove("hidden"); $("#name").focus(); return; }
   if(!state.status){ err.textContent="Let us know if you're coming!"; err.classList.remove("hidden"); return; }
   const no = state.status==="no";
-  const p = { p_name:name, p_status:state.status, p_plus_ones: no?0:state.plus, p_plus_one_names: no?"":$("#po-names").value,
+  const p = { p_name:name, p_status:state.status, p_plus_ones: 0, p_plus_one_names: "",
     p_food: no?[]:[...state.food], p_drinks: no?[]:[...state.drinks], p_bringing: "",
     p_songs: "", p_dietary_notes: "", p_message:$("#message").value, p_party_bags: no?0:state.bags/10 };
   const btn=$("#submit"); btn.disabled=true;
