@@ -107,7 +107,7 @@ textarea{min-height:70px;resize:vertical}
 .ok{color:var(--lime);font-weight:700}
 
 /* guest list */
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
 .stats div{text-align:center;padding:12px 4px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--line)}
 .stats b{display:block;font-size:1.8rem;color:var(--lime);text-shadow:0 0 12px rgba(182,255,59,.6)}
 .stats span{font-size:.72rem;color:var(--muted);letter-spacing:.12em;text-transform:uppercase}
@@ -200,14 +200,13 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
         <div class="chips" id="drinks" style="--cc:var(--cyan)"></div>
         <div class="addown"><input type="text" id="drinks-new" maxlength="30" placeholder="Add your own…"><button class="btn" type="button" data-add="drinks">Add</button></div>
 
-        <label class="f" for="bringing">🎁 Bringing anything? <small>optional</small></label>
-        <input type="text" id="bringing" maxlength="100" placeholder="e.g. chips, ice, a board game">
+        <label class="f">🛍️ Bag requests <small>how many party bags would you like?</small></label>
+        <div class="stepper">
+          <button class="btn" type="button" id="bags-minus" aria-label="Fewer party bags">−</button>
+          <output id="bags">0</output>
+          <button class="btn" type="button" id="bags-plus" aria-label="More party bags">+</button>
+        </div>
 
-        <label class="f" for="dietary">🥜 Allergies or dietary needs <small>only the host sees this</small></label>
-        <input type="text" id="dietary" maxlength="300" placeholder="e.g. vegetarian, nut allergy">
-
-        <label class="f" for="songs">🎶 Song requests <small>shown to everyone</small></label>
-        <textarea id="songs" maxlength="300" placeholder="Artist – Song, one per line"></textarea>
       </div>
 
       <label class="f" for="message">💬 Message for the group <small>optional</small></label>
@@ -223,8 +222,6 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
     <p class="note" style="margin-top:0">It's collaborative: open it in Spotify, tap “Join”, and add your bangers.</p>
     <div class="row"><a class="btn spot" id="spotify" target="_blank" rel="noopener">🎧 Add songs on Spotify</a></div>
     <iframe class="sp" id="sp-embed" loading="lazy" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" title="Party playlist"></iframe>
-    <h3>Requested by guests</h3>
-    <ul class="songs" id="song-list"><li><small>No requests yet. Be the first!</small></li></ul>
   </section>
 
   <section class="card" style="--c:var(--lime)">
@@ -233,6 +230,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
       <div><b id="s-total">0</b><span>headcount</span></div>
       <div><b id="s-yes">0</b><span>RSVP'd yes</span></div>
       <div><b id="s-maybe">0</b><span>maybe</span></div>
+      <div><b id="s-bags">0</b><span>party bags</span></div>
     </div>
     <ul class="guests" id="guests"><li><small class="meta">Loading guest list…</small></li></ul>
     <h3>Crowd favorites: food</h3><div class="bars" id="bar-food"></div>
@@ -259,6 +257,7 @@ const PARTY = {
   tagline: "Ring in the new year at <b>Aaron's place</b>",
   spotifyUrl: "https://open.spotify.com/playlist/73gJy0900XwdM9PK7oMi5i?si=10QArXNISim5HIDKLOQc6A&utm_source=copy-link&pt=dab05a11900c8011333b3a50da465f52&pi=6gdrS_QNSjytk&sci=spotify%3Acard-config%3A0sOZsN8eLR4OEfcLFgAuLi",
   maxPlusOnes: 3,
+  maxPartyBags: 10,                          // most party bags one guest can request
   // Starting options. Anything guests add shows up here for everyone else too.
   food:   ["Pizza 🍕","Tacos 🌮","Wings 🍗","Charcuterie 🧀","Sushi 🍣","Veggie / vegan 🥗","Sweets & desserts 🍰","Late-night snacks 🍟"],
   drinks: ["Champagne 🥂","Wine 🍷","Beer 🍺","Cocktails 🍸","Seltzer 🫧","Mocktails 🍹","Non-alcoholic 🧃","Shots 🥃"]
@@ -353,7 +352,7 @@ async function api(path, body){
 }
 
 /* ---------- form state ---------- */
-const state = { status:"", plus:0, food:new Set(), drinks:new Set(), extra:{food:new Set(), drinks:new Set()} };
+const state = { status:"", plus:0, bags:0, food:new Set(), drinks:new Set(), extra:{food:new Set(), drinks:new Set()} };
 let guests = [];
 const norm = s => s.trim().replace(/\s+/g," ").slice(0,30);
 
@@ -367,6 +366,9 @@ document.querySelectorAll("#status button").forEach(b=>b.onclick=()=>{ setStatus
 function setPlus(n){ state.plus=Math.max(0,Math.min(PARTY.maxPlusOnes,n)); $("#po").textContent=state.plus; $("#po-names").classList.toggle("hidden",!state.plus); }
 $("#po-minus").onclick=()=>setPlus(state.plus-1);
 $("#po-plus").onclick=()=>setPlus(state.plus+1);
+function setBags(n){ state.bags=Math.max(0,Math.min(PARTY.maxPartyBags,n|0)); $("#bags").textContent=state.bags; }
+$("#bags-minus").onclick=()=>setBags(state.bags-1);
+$("#bags-plus").onclick=()=>setBags(state.bags+1);
 
 function counts(key){ const m=new Map(); for(const g of guests) if(g.status!=="no") for(const x of g[key]||[]) m.set(x,(m.get(x)||0)+1); return m; }
 function renderChips(key){
@@ -396,13 +398,14 @@ function renderGuests(){
   const yes=guests.filter(g=>g.status==="yes"), maybe=guests.filter(g=>g.status==="maybe");
   $("#s-total").textContent = yes.reduce((n,g)=>n+1+(g.plus_ones||0),0);
   $("#s-yes").textContent = yes.length; $("#s-maybe").textContent = maybe.length;
+  $("#s-bags").textContent = guests.filter(g=>g.status!=="no").reduce((n,g)=>n+(g.party_bags||0),0);
   const order={yes:0,maybe:1,no:2};
   const list=[...guests].sort((a,b)=>order[a.status]-order[b.status] || new Date(a.created_at)-new Date(b.created_at));
   $("#guests").innerHTML = list.length ? list.map((g,i)=>{
     const plus = g.plus_ones ? ` <span class="tag">+${g.plus_ones}${g.plus_one_names?" · "+esc(g.plus_one_names):""}</span>` : "";
     const st = g.status==="maybe" ? '<span class="tag maybe">maybe</span>' : g.status==="no" ? '<span class="tag no">can\'t make it</span>' : "";
     const picks=[...(g.food||[]),...(g.drinks||[])].map(esc).join(" · ");
-    const meta=[picks, g.bringing?"bringing "+esc(g.bringing):""].filter(Boolean).join(" — ");
+    const meta=[picks, g.party_bags?"🛍️ "+g.party_bags+" bag"+(g.party_bags>1?"s":""):""].filter(Boolean).join(" — ");
     return `<li><div class="av" style="background:${AVC[i%AVC.length]}">${esc((g.name||"?").trim()[0]||"?").toUpperCase()}</div>
       <div><b>${esc(g.name)}</b>${plus}${st}${g.status!=="no"&&meta?`<div class="meta">${meta}</div>`:""}${g.message?`<div class="msg">“${esc(g.message)}”</div>`:""}</div></li>`;
   }).join("") : '<li><small class="meta">No RSVPs yet. Be the first! 🎉</small></li>';
@@ -410,8 +413,6 @@ function renderGuests(){
     const top=[...counts(key)].sort((a,b)=>b[1]-a[1]).slice(0,6), max=top[0]?.[1]||1;
     $("#bar-"+key).innerHTML = top.length ? top.map(([x,n])=>`<div class="bar"><span>${esc(x)}</span><i style="width:${Math.max(8,n/max*100)}%"></i><span>${n}</span></div>`).join("") : '<small class="meta">No votes yet</small>';
   }
-  const songs=guests.filter(g=>g.songs).flatMap(g=>g.songs.split(/\n+/).map(s=>s.trim()).filter(Boolean).map(s=>({s,by:g.name})));
-  $("#song-list").innerHTML = songs.length ? songs.map(o=>`<li>${esc(o.s)} <small>· ${esc(o.by)}</small></li>`).join("") : "<li><small>No requests yet. Be the first!</small></li>";
   renderChips("food"); renderChips("drinks");
 }
 async function load(){
@@ -426,9 +427,8 @@ async function loadMine(){
   try{
     const [r] = await api("rpc/get_my_rsvp",{p_id:m.id,p_token:m.token});
     if(!r){ localStorage.removeItem(STORE); return; }
-    $("#name").value=r.name; setStatus(r.status); setPlus(r.plus_ones);
-    $("#po-names").value=r.plus_one_names||""; $("#bringing").value=r.bringing||""; $("#dietary").value=r.dietary_notes||"";
-    $("#songs").value=r.songs||""; $("#message").value=r.message||"";
+    $("#name").value=r.name; setStatus(r.status); setPlus(r.plus_ones); setBags(r.party_bags||0);
+    $("#po-names").value=r.plus_one_names||""; $("#message").value=r.message||"";
     state.food=new Set(r.food||[]); state.drinks=new Set(r.drinks||[]);
     renderChips("food"); renderChips("drinks"); editingUI(r.name);
   }catch(e){ console.warn(e); }
@@ -447,8 +447,8 @@ $("#form").addEventListener("submit", async e=>{
   if(!state.status){ err.textContent="Let us know if you're coming!"; err.classList.remove("hidden"); return; }
   const no = state.status==="no";
   const p = { p_name:name, p_status:state.status, p_plus_ones: no?0:state.plus, p_plus_one_names: no?"":$("#po-names").value,
-    p_food: no?[]:[...state.food], p_drinks: no?[]:[...state.drinks], p_bringing: no?"":$("#bringing").value,
-    p_songs: no?"":$("#songs").value, p_dietary_notes: no?"":$("#dietary").value, p_message:$("#message").value };
+    p_food: no?[]:[...state.food], p_drinks: no?[]:[...state.drinks], p_bringing: "",
+    p_songs: "", p_dietary_notes: "", p_message:$("#message").value, p_party_bags: no?0:state.bags };
   const btn=$("#submit"); btn.disabled=true;
   try{
     const m=mine(); let ok=false;
