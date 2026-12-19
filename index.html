@@ -220,6 +220,9 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
 
       </div>
 
+      <label class="f" for="requests">🔒 Requests <small>private: only Aaron sees this</small></label>
+      <textarea id="requests" maxlength="500" placeholder="Anything you'd like to ask the host"></textarea>
+
       <label class="f" for="message">💬 Message for the group <small>optional</small></label>
       <input type="text" id="message" maxlength="280" placeholder="Can't wait!">
 
@@ -456,7 +459,7 @@ async function loadMine(){
     const [r] = await api("rpc/get_my_rsvp",{p_id:m.id,p_token:m.token});
     if(!r){ localStorage.removeItem(STORE); return; }
     $("#name").value=r.name; setStatus(r.status); setBags(Math.round(Number(r.party_bags||0)*10));
-    $("#message").value=r.message||""; $("#bringing").value=r.bringing||"";
+    $("#message").value=r.message||""; $("#bringing").value=r.bringing||""; $("#requests").value=r.requests||"";
     state.food=new Set(r.food||[]); state.drinks=new Set(r.drinks||[]);
     renderChips("food"); renderChips("drinks"); editingUI(r.name);
   }catch(e){ console.warn(e); }
@@ -476,7 +479,7 @@ $("#form").addEventListener("submit", async e=>{
   const no = state.status==="no";
   const p = { p_name:name, p_status:state.status, p_plus_ones: 0, p_plus_one_names: "",
     p_food: no?[]:[...state.food], p_drinks: no?[]:[...state.drinks], p_bringing: no?"":$("#bringing").value,
-    p_songs: "", p_dietary_notes: "", p_message:$("#message").value, p_party_bags: no?0:state.bags/10 };
+    p_songs: "", p_dietary_notes: "", p_message:$("#message").value, p_party_bags: no?0:state.bags/10, p_requests:$("#requests").value };
   const btn=$("#submit"); btn.disabled=true;
   try{
     const m=mine(); let ok=false;
