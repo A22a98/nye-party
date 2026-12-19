@@ -89,6 +89,9 @@ textarea{min-height:70px;resize:vertical}
   color:var(--text);font:inherit;font-weight:700;cursor:pointer;transition:.15s}
 .status button .e{display:block;font-size:1.5rem;margin-bottom:4px}
 .status button[aria-pressed=true]{border-color:var(--lime);box-shadow:0 0 16px rgba(182,255,59,.45);background:rgba(182,255,59,.1)}
+.bringlist{display:grid;gap:6px;margin-bottom:10px}
+.bringlist div{padding:8px 12px;border-left:3px solid var(--amber);background:rgba(0,0,0,.25);border-radius:6px;font-size:.92rem}
+.bringlist small{color:var(--muted)}
 .share{display:flex;flex-wrap:wrap;gap:8px}
 .share .btn{padding:9px 14px;font-size:.92rem}
 .stepper{display:flex;align-items:center;gap:14px}
@@ -204,6 +207,10 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
         <div class="chips" id="drinks" style="--cc:var(--cyan)"></div>
         <div class="addown"><input type="text" id="drinks-new" maxlength="30" placeholder="Suggest a drink…"><button class="btn" type="button" data-add="drinks">Suggest</button></div>
 
+        <label class="f" for="bringing">🎁 What are you bringing? <small>check the list so there are no double ups</small></label>
+        <div class="bringlist" id="bring-list"></div>
+        <input type="text" id="bringing" maxlength="100" placeholder="e.g. chips, ice, a cheese platter">
+
         <label class="f">🛍️ Bags <small>how many bags you need?</small></label>
         <div class="stepper">
           <button class="btn" type="button" id="bags-minus" aria-label="Fewer bags (0.1 less)">−</button>
@@ -237,6 +244,7 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
       <div><b id="s-bags">0</b><span>bags</span></div>
     </div>
     <ul class="guests" id="guests"><li><small class="meta">Loading guest list…</small></li></ul>
+    <h3>Who's bringing what</h3><div class="bringlist" id="bring-list-2"></div>
     <h3>Food votes</h3><div class="bars" id="bar-food"></div>
     <h3>Drink votes</h3><div class="bars" id="bar-drinks"></div>
   </section>
@@ -422,7 +430,7 @@ function renderGuests(){
     const plus = g.plus_ones ? ` <span class="tag">+${g.plus_ones}${g.plus_one_names?" · "+esc(g.plus_one_names):""}</span>` : "";
     const st = g.status==="maybe" ? '<span class="tag maybe">maybe</span>' : g.status==="no" ? '<span class="tag no">can\'t make it</span>' : "";
     const picks=[...(g.food||[]),...(g.drinks||[])].map(esc).join(" · ");
-    const meta=[picks, Number(g.party_bags)?"🛍️ "+fmtBags(Math.round(Number(g.party_bags)*10))+" bags":""].filter(Boolean).join(" — ");
+    const meta=[picks, g.bringing?"🎁 "+esc(g.bringing):"", Number(g.party_bags)?"🛍️ "+fmtBags(Math.round(Number(g.party_bags)*10))+" bags":""].filter(Boolean).join(" — ");
     return `<li><div class="av" style="background:${AVC[i%AVC.length]}">${esc((g.name||"?").trim()[0]||"?").toUpperCase()}</div>
       <div><b>${esc(g.name)}</b>${plus}${st}${g.status!=="no"&&meta?`<div class="meta">${meta}</div>`:""}${g.message?`<div class="msg">“${esc(g.message)}”</div>`:""}</div></li>`;
   }).join("") : '<li><small class="meta">No RSVPs yet. Be the first! 🎉</small></li>';
@@ -430,6 +438,9 @@ function renderGuests(){
     const top=[...counts(key)].sort((a,b)=>b[1]-a[1]).slice(0,6), max=top[0]?.[1]||1;
     $("#bar-"+key).innerHTML = top.length ? top.map(([x,n])=>`<div class="bar"><span>${esc(x)}</span><i style="width:${Math.max(8,n/max*100)}%"></i><span>${n}</span></div>`).join("") : '<small class="meta">No votes yet</small>';
   }
+  const bring=guests.filter(g=>g.status!=="no"&&g.bringing);
+  const bhtml = bring.length ? bring.map(g=>`<div>${esc(g.bringing)} <small>· ${esc(g.name)}</small></div>`).join("") : '<div><small>Nobody has claimed anything yet.</small></div>';
+  $("#bring-list").innerHTML=bhtml; $("#bring-list-2").innerHTML=bhtml;
   renderChips("food"); renderChips("drinks");
 }
 async function load(){
@@ -445,7 +456,7 @@ async function loadMine(){
     const [r] = await api("rpc/get_my_rsvp",{p_id:m.id,p_token:m.token});
     if(!r){ localStorage.removeItem(STORE); return; }
     $("#name").value=r.name; setStatus(r.status); setBags(Math.round(Number(r.party_bags||0)*10));
-    $("#message").value=r.message||"";
+    $("#message").value=r.message||""; $("#bringing").value=r.bringing||"";
     state.food=new Set(r.food||[]); state.drinks=new Set(r.drinks||[]);
     renderChips("food"); renderChips("drinks"); editingUI(r.name);
   }catch(e){ console.warn(e); }
@@ -464,7 +475,7 @@ $("#form").addEventListener("submit", async e=>{
   if(!state.status){ err.textContent="Let us know if you're coming!"; err.classList.remove("hidden"); return; }
   const no = state.status==="no";
   const p = { p_name:name, p_status:state.status, p_plus_ones: 0, p_plus_one_names: "",
-    p_food: no?[]:[...state.food], p_drinks: no?[]:[...state.drinks], p_bringing: "",
+    p_food: no?[]:[...state.food], p_drinks: no?[]:[...state.drinks], p_bringing: no?"":$("#bringing").value,
     p_songs: "", p_dietary_notes: "", p_message:$("#message").value, p_party_bags: no?0:state.bags/10 };
   const btn=$("#submit"); btn.disabled=true;
   try{
