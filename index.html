@@ -192,13 +192,13 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
         </div>
         <input type="text" id="po-names" class="hidden" maxlength="120" placeholder="Their name(s), optional" style="margin-top:10px">
 
-        <label class="f">🍕 Food you'd love <small>pick any, or add your own</small></label>
+        <label class="f">🍕 Food: suggest &amp; vote <small>tap a suggestion to vote, or add your own</small></label>
         <div class="chips" id="food" style="--cc:var(--amber)"></div>
-        <div class="addown"><input type="text" id="food-new" maxlength="30" placeholder="Add your own…"><button class="btn" type="button" data-add="food">Add</button></div>
+        <div class="addown"><input type="text" id="food-new" maxlength="30" placeholder="Suggest a food…"><button class="btn" type="button" data-add="food">Suggest</button></div>
 
-        <label class="f">🍸 What are you drinking? <small>pick any, or add your own</small></label>
+        <label class="f">🍸 Drinks: suggest &amp; vote <small>tap a suggestion to vote, or add your own</small></label>
         <div class="chips" id="drinks" style="--cc:var(--cyan)"></div>
-        <div class="addown"><input type="text" id="drinks-new" maxlength="30" placeholder="Add your own…"><button class="btn" type="button" data-add="drinks">Add</button></div>
+        <div class="addown"><input type="text" id="drinks-new" maxlength="30" placeholder="Suggest a drink…"><button class="btn" type="button" data-add="drinks">Suggest</button></div>
 
         <label class="f">🛍️ Bag requests <small>how many party bags would you like?</small></label>
         <div class="stepper">
@@ -233,8 +233,8 @@ footer{text-align:center;color:var(--muted);font-size:.8rem;margin-top:30px}
       <div><b id="s-bags">0</b><span>party bags</span></div>
     </div>
     <ul class="guests" id="guests"><li><small class="meta">Loading guest list…</small></li></ul>
-    <h3>Crowd favorites: food</h3><div class="bars" id="bar-food"></div>
-    <h3>Crowd favorites: drinks</h3><div class="bars" id="bar-drinks"></div>
+    <h3>Food votes</h3><div class="bars" id="bar-food"></div>
+    <h3>Drink votes</h3><div class="bars" id="bar-drinks"></div>
   </section>
 
   <footer>Made with ✨ for the best night of the year</footer>
@@ -258,9 +258,9 @@ const PARTY = {
   spotifyUrl: "https://open.spotify.com/playlist/73gJy0900XwdM9PK7oMi5i?si=10QArXNISim5HIDKLOQc6A&utm_source=copy-link&pt=dab05a11900c8011333b3a50da465f52&pi=6gdrS_QNSjytk&sci=spotify%3Acard-config%3A0sOZsN8eLR4OEfcLFgAuLi",
   maxPlusOnes: 3,
   maxPartyBags: 10,                          // most party bags one guest can request
-  // Starting options. Anything guests add shows up here for everyone else too.
-  food:   ["Pizza 🍕","Tacos 🌮","Wings 🍗","Charcuterie 🧀","Sushi 🍣","Veggie / vegan 🥗","Sweets & desserts 🍰","Late-night snacks 🍟"],
-  drinks: ["Champagne 🥂","Wine 🍷","Beer 🍺","Cocktails 🍸","Seltzer 🫧","Mocktails 🍹","Non-alcoholic 🧃","Shots 🥃"]
+  // Starting suggestions (left empty: guests suggest their own and vote on each other's)
+  food:   [],
+  drinks: []
 };
 
 /* Backend (Supabase): these keys are publishable and safe in a web page */
@@ -378,7 +378,7 @@ function renderChips(key){
   for(const g of guests) for(const x of g[key]||[]) push(x,true);
   state.extra[key].forEach(x=>push(x,true));
   state[key].forEach(x=>push(x,true));
-  $("#"+key).innerHTML = opts.map(o=>`<button type="button" class="chip${o.custom?" custom":""}" aria-pressed="${state[key].has(o.x)}" data-k="${key}" data-x="${esc(o.x)}">${esc(o.x)}${c.get(o.x)?`<span class="n">×${c.get(o.x)}</span>`:""}</button>`).join("");
+  $("#"+key).innerHTML = !opts.length ? `<small class="meta">No suggestions yet. Add the first one below!</small>` : opts.map(o=>`<button type="button" class="chip" aria-pressed="${state[key].has(o.x)}" data-k="${key}" data-x="${esc(o.x)}">${esc(o.x)}${c.get(o.x)?`<span class="n">👍 ${c.get(o.x)}</span>`:""}</button>`).join("");
 }
 document.addEventListener("click",e=>{
   const b=e.target.closest(".chip"); if(b){ const k=b.dataset.k, x=b.dataset.x; state[k].has(x)?state[k].delete(x):state[k].add(x); renderChips(k); return; }
